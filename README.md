@@ -1,7 +1,7 @@
 # Hi, I'm Alex (Manuel Alexander Rodriguez)
 
-Self-taught AI engineer. I build agentic systems — the kind where multiple AI models
-do real work together — and I design the control plane around them: task ownership,
+Self-taught AI engineer. I build agentic systems, the kind where multiple AI models
+do real work together, and I design the control plane around them: task ownership,
 permissions, evidence, review, and the points where a human has to decide.
 
 I build these hands-on (Python, the Anthropic API, MCP), and I've reached the point
@@ -10,18 +10,18 @@ Most of what I'm proudest of is private, so here's a short tour.
 
 ### What I'm building
 
-- **Obscuria Agent OS** — a multi-agent platform where Claude, Codex, Muse and local models
-  take a task from build → independent review → accepted. Fail-closed review gates mean
+- **Obscuria Agent OS**: a multi-agent platform where Claude, Codex, Muse and local models
+  take a task from build to independent review to accepted. Fail-closed review gates mean
   no work is accepted without the required evidence, and reviewers are separate from
   builders. It currently runs **~70-100 tasks/day at roughly an 80% first-pass acceptance
   rate**, and the rate keeps climbing as I tune it. Built on a custom MCP tooling estate
   and a FastMCP job queue I wrote so long-running agent work survives a transport failure.
 
-- **LexObscuria** — a legal-document pipeline (Python, PostgreSQL, Qdrant) that extracts
+- **LexObscuria**: a legal-document pipeline (Python, PostgreSQL, Qdrant) that extracts
   structured facts from court filings *before* retrieval, with a confidence model and
   800+ validation checks so weak evidence never reads as definitive.
 
-- **Clarity AI** — a healthcare-retrieval prototype on **synthetic** clinical data, with
+- **Clarity AI**: a healthcare-retrieval prototype on **synthetic** clinical data, with
   role-scoped access control (a billing user can't pull a physician's notes) and an
   encryption layer. All data is synthetic; a production deployment would need a BAA and
   a HIPAA-compliance layer.
@@ -34,18 +34,18 @@ Most of what I'm proudest of is private, so here's a short tour.
 
 A couple of things I've opened up (most of my work stays private):
 
-- **[mcp-jobq](https://github.com/jackazb26/mcp-jobq)** — an MCP server for running
+- **[mcp-jobq](https://github.com/jackazb26/mcp-jobq)**: an MCP server for running
   long jobs as detached subprocesses, so multi-minute work doesn't die on a synchronous
   tool-call timeout. Start a job, poll it, tail its log, cancel it surgically. MIT.
-- **[reelscribe](https://github.com/jackazb26/reelscribe)** — a free, fully local video
+- **[reelscribe](https://github.com/jackazb26/reelscribe)**: a free, fully local video
   transcriber (Whisper / faster-whisper). Built because I didn't want to pay for it.
 
 ### How I work
 
 I architect the system and the acceptance criteria, build and debug hands-on, and direct
-AI coding agents to help me move faster — and I keep a clear line between what I designed,
+AI coding agents to help me move faster, and I keep a clear line between what I designed,
 what I verified, and what an agent produced. Agent OS itself came out of that: I was deep
-in the research below — Anubis, RMA, PSGE — and running several of them at once outgrew
+in the research below (Anubis, RMA, PSGE) and running several of them at once outgrew
 what I could track by hand, so I paused to build the thing that keeps all of it honest and
 accountable, then pointed it back at the work. Twelve years running a customer-facing
 business before this taught me the other half of the job: turning a vague ask into
@@ -64,6 +64,14 @@ I built Agent OS because one AI agent is easy to supervise and a dozen are not. 
 The biggest lesson so far is about structure. Early on I wrapped the agents in a lot of it: long instruction files, rules for every role, extra checks layered on top. It worked, but it cost tokens and context on every run, and instructions are something a model can drift from. So now we're slimming it down: trimming what each agent is given and moving enforcement out of prompts and into code, where a rule holds no matter which model is running. Along the way I learned to trust checks over status messages. Our move from SQLite to Postgres looked done until we found the real tables empty, because the shadow copy had only been filling a staging table. We backed it out with no data lost, rehearsed on a throwaway database, and the real move went through.
 
 The long-term goal is bigger: a universal harness for any orchestration work that picks the right agent and model for each task, local models included; an adapter factory for tuning open-weight models to specific skills; and two of my research projects, RMA and PSGE, folded in for memory and identity. Most of that is still ahead, and it's what I'm building toward.
+
+### Clarity AI
+
+The rule I care most about is that asking differently never gets you more. If a patient's login claims to be an admin inside a request, nothing changes, and if it asks for someone else's record, it's refused. The same limits cover search, chat, and the patient pages, so the AI assistant isn't a way around them. Staff access is a setting for each role, either every patient or only assigned ones, and a change applies on the very next request, even for someone already logged in. Behind that, stored records are encrypted, and a record that's been altered in storage raises an error instead of being shown. Those have their own automated tests. I also have a tamper-evident access log that passes its tests as a separate piece, but the app doesn't keep a permanent log yet.
+
+Two lessons shaped it. The first is that in healthcare, a made-up answer is worse than no answer. An early version of search filled in sample records when it had nothing to return, which looked great in a demo and is exactly wrong for a clinic. Now a search with no records comes back empty, and a database failure shows up as an error, so nobody mistakes "the system is down" for "this patient has no allergies." The chat side still needs the same treatment: it can fall back to sample replies when the AI model isn't available, and that has to go before anyone relies on it. The second is that newer isn't always more important. My first ranking leaned hard on recency, so a note about rescheduling an appointment could outrank an old drug allergy. On a small check of 36 questions over 36 invented notes, that version put the right note first once. The current one, which combines meaning and keywords and uses recency only for near-ties, got 32. Plain meaning search also got 32, so what that shows is that my first idea was wrong, not that the new one is special. Half the questions were used for tuning, too, so I treat it as a check for big mistakes, not a benchmark.
+
+What's left is the distance between a prototype and something a clinic could trust. The finer role rules need to be connected to the app's logins, chat needs to say so when it can't answer, the access log needs to be permanent, the screens people would use need to be finished and tested, and search needs a much larger test with questions from people who do clinical work. Production would also take hardened hosting, monitoring, backup and recovery, and a plan for handling incidents, on top of the BAA, compliance layer, and outside review. I'd want all of that in place before it touched one real record.
 
 ### RMA (Relativistic Memory Architecture)
 
@@ -86,3 +94,7 @@ PSGE is a mathematical framework we built for what a person's identity and perso
 The hardest part has been proving it measures something real. At one point two traits looked like duplicates: across 45 people from public interviews, their scores correlated at 0.83, so merging them was on the table. But AI raters had produced those scores, and they could have been turning one overall impression into two numbers. So we wrote the decision rule down first, then had 18 fresh AI raters rescore the interviews, each one judging only one of the two traits. The correlation dropped to 0.51, and we kept both. The engine runs and has a large test suite, but passing tests only show that the code does what I designed. No trait has finished validation yet. The more rigorous testing starts with checking profiles against standard questionnaires and ratings from people who know the person.
 
 The part I most want to push is safety. If PSGE works, an AI agent could have a stable identity of its own, suited to its job, with its core restrictions as part of who it is. The goal is to make it a lot harder to persuade an agent into crossing lines that people broadly agree shouldn't be crossed. It would work alongside hard rules enforced outside the model, not replace them. I haven't proven this yet. The test is whether an agent with a PSGE identity holds its limits under pressure better than the same agent without one, and still does its job just as well.
+
+### Anubis
+
+I built Anubis to be an autonomous trading agent: software that reads market data, reasons through a written rulebook, and makes and manages its own decisions. In spring 2026 I built a version on the Anthropic API and ran it live on a timed loop, with Claude making the call each cycle on simulated trades. It didn't meet its objective. It never showed a real edge, and the last study I ran on its signals found no detectable effect. What taught me the most was why it kept breaking. When a component feeding it indicator data was corrupted, the model stated readings it didn't have. Exit decisions flipped from one cycle to the next, and state disappeared on restart. The model was reasoning over whatever my system handed it, and too little around it checked the inputs, kept the state, or demanded evidence before a claim was accepted. The problem I had to solve was the system and orchestration around the agent, not the agent itself, and hitting that wall is what led me to start building Agent OS. I architected Anubis, directed AI coding agents through much of the implementation, and debugged and verified the results hands-on. The autonomous version has been paused since June 2026. Anubis continues as an assistant where I make the decisions, and the current work is on reliable data and honest testing.
