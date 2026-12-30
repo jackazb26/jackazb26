@@ -40,6 +40,13 @@ A couple of things I've opened up (most of my work stays private):
 - **[reelscribe](https://github.com/jackazb26/reelscribe)**: a free, fully local video
   transcriber (Whisper / faster-whisper). Built because I didn't want to pay for it.
 
+### Writing
+
+- **[Time in Mistral-7B](https://github.com/jackazb26/time-in-mistral-7b)**: a working paper
+  on how an open model reads, locates, and steers its own representation of time (past,
+  present, future). Built on a frozen, blind-reviewed test set with pre-registered rules;
+  several of my own predictions failed and are reported.
+
 ### How I work
 
 I architect the system and the acceptance criteria, build and debug hands-on, and direct
